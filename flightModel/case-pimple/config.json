@@ -1,8 +1,12 @@
 {
     "maxCo": 0.5,
     "minIter": 1000,
-    "endIter": 20000,
-    "coeffs_fields": ["Cd"],
-    "coeffs_variation": [0.007],
-    "coeffs_window": [1000]
+    "endIter": 2500,
+    "convergence": {
+        "window": 500,
+        "tolerance": 1.0,
+        "maxRatio": 0.8,
+        "chunk": 1000,
+        "maxIter": 10000
+    }
 }

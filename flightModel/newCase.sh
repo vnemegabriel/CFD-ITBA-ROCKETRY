@@ -88,8 +88,9 @@ if [ -n "$MODES" ]; then
 elif [ -f "$RUN/system/flutterModes.H" ]; then
     echo "!! $TEMPLATE needs constant/flutterModes: --flutterModes <file> (python -m finflutter modes)"; exit 1
 fi
-cp "$ROOT/common/Allrun" "$ROOT/common/Allrefine" "$ROOT/common/machineLog.py" "$RUN/"
-chmod +x "$RUN"/Allrun "$RUN"/Allrefine
+cp "$ROOT/common/Allrun" "$ROOT/common/Allcontinue" "$ROOT/common/Allrefine" \
+   "$ROOT/common/machineLog.py" "$ROOT/post/convergence.py" "$RUN/"
+chmod +x "$RUN"/Allrun "$RUN"/Allcontinue "$RUN"/Allrefine
 
 cd "$RUN"
 touch case.foam
@@ -168,4 +169,4 @@ fd() { foamDictionary -entry "$1" -value "$2" 2>/dev/null || echo none; }
 } >> run.info
 
 echo
-echo "ready: cd $RUN && ./Allrun ${NP:+$NP}"
+echo "ready: cd $RUN && ./Allrun ${NP:+$NP} && ./Allcontinue"

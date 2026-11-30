@@ -6,7 +6,8 @@
 # names its mesh with --mesh; a bare name lives in meshes-dir.  The meshes must
 # exist: build them first with runMesh.sh.  A case whose directory already
 # exists is skipped, so re-running resumes.  --init names the run whose
-# solution starts this one; a bare name lives in runs-dir.
+# solution starts this one; a bare name lives in runs-dir.  After Allrun, each
+# case runs Allcontinue until the convergence criterion accepts it.
 #
 # --np and --socket apply to every case; an option on a line of the sweep file
 # overrides them.  Without --np anywhere, each case takes every physical core
@@ -69,7 +70,8 @@ while read -r NAME REST; do
         exit 1
     fi
 
-    ( cd "$DIR" && ./Allrun < /dev/null ) || echo "!! $NAME failed to run, continuing"
+    ( cd "$DIR" && ./Allrun < /dev/null && ./Allcontinue < /dev/null ) ||
+        echo "!! $NAME failed or did not converge (run.info), continuing"
 done < "$SWEEP"
 
 echo

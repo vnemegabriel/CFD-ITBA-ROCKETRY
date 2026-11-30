@@ -66,8 +66,9 @@ For \file{newCase.sh}, \ent{--mesh} and \ent{--init} are paths. Only
 \item It links \file{constant/polyMesh} to the mesh. With \ent{--refine} it copies it.
 \item It copies \file{<mesh-dir>/meshInfo} to \file{constant/meshInfo}, and the file of
   \ent{--flutterModes} to \file{constant/flutterModes}.
-\item It copies \file{common/Allrun}, \file{common/Allrefine} and
-  \file{common/machineLog.py} into the case.
+\item It copies \file{common/Allrun}, \file{common/Allcontinue},
+  \file{common/Allrefine}, \file{common/machineLog.py} and
+  \file{post/convergence.py} into the case.
 \item It writes \file{run.info} with the case name, the date, the commit of the
   repository, the mesh, the number of cells and the options.
 \item It renders each \file{*.j2} file with the values in \file{config.json}
@@ -91,6 +92,7 @@ cd <run-dir>
 ./Allrun        # parallel, numberOfSubdomains from system/decomposeParDict
 ./Allrun 8      # parallel on 8 processes; writes 8 into decomposeParDict
 ./Allrun 1      # serial
+./Allcontinue   # after Allrun: run further until the criterion accepts the run
 \end{shell}
 
 \subsection{Steps that Allrun does}
@@ -160,16 +162,56 @@ binding that did not occur. To check the binding of a run, examine each process:
 
 \subsection{End of a run}
 
-The run stops at \ent{endTime}, or when the stop criterion finds that the mean of
-$C_D$ is constant (\cref{sec:stop-criterion}). The record in \file{run.info} gives
-\ent{status ok} if the solver log ends with \val{End}.
+\file{Allrun} stops the run at \ent{endTime}. The record in \file{run.info} gives
+\ent{status ok} if the solver log ends with \val{End}. \ent{status ok} does not show
+that the run is converged: \file{Allcontinue} decides this with the convergence
+criterion (\cref{sec:convergence-criterion}).
 
-\subsection{Continue a run}
+\subsection{Continue a run}\label{sec:continue}
 
-\file{controlDict} has \ent{startFrom latestTime}. Run \cmd{./Allrun} again in the same
-directory to continue from the last time directory. The continuation adds a new
-record to \file{run.info} and writes the function objects into a new directory with
-its start time.
+\file{controlDict} has \ent{startFrom latestTime}. \cmd{./Allrun --continue} continues
+from the last time directory: it does not restore \file{0}, does not map an initial
+field, and decomposes only the last time. \file{Allcontinue} uses it: it sets
+\ent{endTime} in \file{system/controlDict} (\file{system/controlDictBase} in the
+central template), runs \cmd{./Allrun --continue}, and applies the criterion again.
+Each continuation adds a new record to \file{run.info} and writes the function objects
+into a new directory with its start time.
+
+\begin{caution}
+Do not run \cmd{./Allrun} without \ent{--continue} on a run that has a solution. It
+runs \cmd{restore0Dir} and, with \file{initFrom}, \cmd{mapFields}, which writes the
+initial field again.
+\end{caution}
+
+To continue runs made before the convergence criterion, use \file{continueCase.sh}:
+\begin{shell}
+./continueCase.sh [--np <N>] <run-dir> [<run-dir> ...]
+\end{shell}
+For each run, in series, it copies the current \file{Allrun}, \file{Allcontinue},
+\file{machineLog.py} and \file{convergence.py} into the run. It adds the block
+\ent{convergence} of the template \file{config.json} if the run has none, and replaces
+\file{system/FOs/FOrunTimeControl} with an empty file. Then it runs
+\file{Allcontinue}. A run that is converged gets only a new record.
+
+\subsection{Stop a run and keep its data}\label{sec:stop-run}
+
+\begin{steps}
+\item Add this line at the end of \file{system/controlDict} of the run:
+\begin{shell}
+stopAt          writeNow;
+\end{shell}
+\item The solver reads \file{controlDict} again (\ent{runTimeModifiable true}), writes
+  the current iteration and stops. \file{Allrun} then reconstructs the last time and
+  writes the record.
+\item Remove the line before you continue the run.
+\end{steps}
+
+\begin{caution}
+In the central template, \file{system/fileUpdater} copies a new
+\file{controlDict} at each time of its schedule, and this copy removes the line. Add
+the line well before the next time of the schedule. If the next case of a sweep must
+not start, make its directory empty first: \file{runCase.sh} skips it.
+\end{caution}
 
 \begin{caution}
 \file{Allrun} runs \cmd{decomposePar -force}, which removes the \file{processor*}

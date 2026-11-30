@@ -69,13 +69,12 @@ File & Function \\
 \endhead
 \file{system/flowConditions} & The flight condition: the only input of a case (\cref{sec:flow-conditions}). \\
 \file{system/flowDerived} & Values derived from \file{flowConditions} with \texttt{\#eval}. \\
-\file{config.json} & Courant ramp and stop criterion; \file{newCase.sh} renders the \file{*.j2} files with it. \\
+\file{config.json} & Courant ramp and convergence criterion; \file{newCase.sh} renders the \file{*.j2} files with it. \\
 \file{0.orig/} & Boundary and initial conditions (\cref{sec:bc}). \\
 \file{constant/thermophysicalProperties} & Gas model (\cref{sec:thermo}). \\
 \file{constant/turbulenceProperties} & Turbulence model (\cref{sec:turbulence}). \\
 \file{system/controlDictBase.j2}, \file{FOs/FOcommon} & Time control and function objects (\cref{sec:function-objects}). \\
 \file{system/fileUpdater.j2}, \file{fileUpdaterControlDict/} & The Courant ramp of the central template (\cref{sec:ramp}). \\
-\file{system/FOs/FOrunTimeControl.j2} & Stop criterion (\cref{sec:stop-criterion}). \\
 \file{system/fvSchemes*}, \file{system/fvSolution} & Schemes and linear solvers (\cref{sec:schemes}). \\
 \bottomrule
 \end{longtable}
@@ -173,9 +172,9 @@ Key & Function \\
 \midrule
 \ent{maxCo} (pimple), \ent{final_Co} (central) & Courant number of the converged phase. \\
 \ent{vanLeer} (central) & Iteration of the change from first to second order. \\
-\ent{minIter} & First iteration of the stop criterion. In the central template, also the change to the final Courant number. \\
-\ent{endIter} & Last iteration if the criterion does not stop the run. \\
-\ent{coeffs_fields}, \ent{coeffs_variation}, \ent{coeffs_window} & Coefficients, absolute tolerances and window of the stop criterion. \\
+\ent{minIter} & First iteration of the data of the convergence criterion. In the central template, also the change to the final Courant number. \\
+\ent{endIter} & Last iteration of \file{Allrun}: the first iteration with three windows of data. \\
+\ent{convergence} & \ent{window}, \ent{tolerance} (percent), \ent{maxRatio}, \ent{chunk} and \ent{maxIter} of the convergence criterion (\cref{sec:convergence-criterion}). \\
 \bottomrule
 \end{tabularx}
 
@@ -184,22 +183,90 @@ The schedule comes from the ToolChain, which used another rocket. Adjust it from
 first runs: the iteration at which $C_D$ becomes flat in first order, and the
 iterations that the second order needs.
 
-\subsection{Stop criterion}\label{sec:stop-criterion}
+\subsection{Convergence criterion}\label{sec:stop-criterion}\label{sec:convergence-criterion}
 
-For each coefficient $C$ in \ent{coeffs_fields}, \ent{runTimeControl} calculates the
-moving mean $\overline{C}$ over \ent{coeffs_window} iterations, from \ent{minIter}. The
-run stops when the window is complete and
-\[
-  |\overline{C} - C| < \texttt{coeffs\_variation}
-\]
-for all coefficients. Set the tolerance as a fraction of the expected coefficient: an
-absolute tolerance is a smaller fraction of a large coefficient. The tolerance is
-absolute, so it also works for a coefficient near zero, such as $C_L$ at $\alpha = 0$.
-At $\alpha \neq 0$, add $C_L$ and $C_m$ to the criterion, or examine that they are flat.
+A run is converged when more iterations do not change its force coefficients. The
+residuals do not show this: they stop at a constant level after approximately 1000
+iterations, and $C_D$ can continue to change after that. With \ent{localEuler} the
+path in pseudo-time has no physical meaning, but its end must be a fixed point. Use
+this criterion for all runs, all meshes and both solvers. Do not use a value in the
+mesh study or in a comparison before the criterion accepts it.
 
-To change the tolerance of a running case, edit \ent{tolerance} in its
-\file{system/FOs/FOrunTimeControl} and \cmd{touch system/controlDict}. The mean then
-starts again from zero.
+\paragraph{Data.} \ent{forceCoeffs1} writes $C_D$ and $C_L$ every 50 iterations. Use
+only the iterations after the last change of the settings: after \ent{minIter}, and
+after the last time of \file{system/fileUpdater} if the case has one. For the
+central template this is iteration 4001, the change to \ent{final_Co}. Divide the end
+of the run into windows of $W$ iterations (\ent{window}). Let $m_0$ be the mean of
+$C_D$ in the last window, and $m_1$ and $m_2$ the means in the two windows before it.
+Let $s$ be the standard error of $m_0$: the standard deviation of $C_D$ about the
+window means, divided by $\sqrt{n_\mathrm{eff}}$, with
+$n_\mathrm{eff} = n\,(1-\rho)/(1+\rho)$ for the $n$ values of one window and their
+lag-1 autocorrelation $\rho$.
+
+\paragraph{Estimate and uncertainty.} With local time stepping, a steady solution
+approaches its limit geometrically, $C_D(i) \approx C_{D,\infty} + A\lambda^i$. Three
+equally spaced means then give the ratio and the limit (Aitken extrapolation):
+\begin{equation}
+  R = \frac{m_0 - m_1}{m_1 - m_2} = \lambda^W, \qquad
+  C_{D,\infty} = m_0 + (m_0 - m_1)\,\frac{R}{1 - R}. \label{eq:conv-aitken}
+\end{equation}
+\Cref{tab:conv-classes} gives the class of the run, the value $C_D$ and the iterative
+uncertainty $U$.
+
+\begin{table}[htbp]
+\centering
+\caption{Classes of the convergence criterion.}\label{tab:conv-classes}
+\begin{tabularx}{\linewidth}{@{}P{0.16\linewidth} P{0.33\linewidth} L@{}}
+\toprule
+Class & Condition & $C_D$ and $U$ \\
+\midrule
+noise & $|m_0 - m_1| \le 2s$ and $|m_1 - m_2| \le 2s$ & $C_D = m_0$, $U = 2s$ \\
+geometric & $0 < R \le$ \ent{maxRatio} & $C_D = C_{D,\infty}$, $U = |C_{D,\infty} - m_0| + 2s$ \\
+settled & $|m_0 - m_1| \le 2s$, other $R$ & $C_D = m_0$, $U = |m_0 - m_1| + 2s$ \\
+drift & $R >$ \ent{maxRatio} & no value: run further \\
+oscillatory & $R < 0$ and $|m_0 - m_1| > 2s$ & no value: run further \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Condition.} The run is converged when
+\begin{equation}
+  \frac{U}{|C_D|} \le \texttt{tolerance}. \label{eq:conv-tol}
+\end{equation}
+At $\alpha \neq 0$, apply the same procedure to $C_L$ also, with $U_L / \max(|C_L|,
+|C_D|)$: the $C_L$ of a small angle can be near zero. The templates use $W = 500$,
+\ent{tolerance} 1\,\%, and \ent{maxRatio} 0.8.
+
+\paragraph{Why these limits.} The tolerance limits the iterative error to a part of the
+numerical uncertainty of $C_D$. Then the mesh study measures the mesh and not the
+iterations. The limit \ent{maxRatio} accepts an extrapolation only in the asymptotic
+range: with $R = 0.8$ the correction is at most four times the last change of the
+mean. Means of $W$ iterations, not single values, remove the oscillation of the wake
+and the shocks. More iterations do not remove this oscillation, so the criterion
+includes it in $U$ through $s$ and does not require that it decreases. For the mesh
+study, also make sure that $U$ is less than 10\,\% of the difference of $C_D$ between
+the two finest meshes \citep{celik2008}.
+
+\paragraph{Procedure.} \file{Allrun} runs the case to \ent{endIter}, the first
+iteration with three windows after the last change of the settings (2500 in the pimple
+template, 5500 in the central template). \file{Allcontinue} then applies the
+criterion with \file{convergence.py}. If the run is not converged, it continues the
+run in steps of \ent{chunk} iterations and applies the criterion again. It stops at
+\ent{maxIter}: 10\,000 iterations for \ent{rhoPimpleFoam}, 30\,000 for
+\ent{rhoCentralFoam}. Each check adds a record \ent{convergence_<date>} to
+\file{run.info}, with the class, $m_0$, $m_1$, $m_2$, $s$, $R$, the value and $U$ in
+percent. Use \ent{value} of the last record as the coefficient of the run.
+
+\begin{caution}
+A run that is not converged at \ent{maxIter} gets \ent{verdict notConverged}. Do not
+use its value in the mesh study. Examine the history of $C_D$: a drift or an
+oscillation that does not decrease shows an unsteady flow, which local time stepping
+cannot make steady.
+\end{caution}
+
+To change the criterion of a run, edit the block \ent{convergence} of its
+\file{config.json}. To apply the criterion to a run made before it, use
+\file{continueCase.sh} (\cref{sec:continue}).
 
 \section{Turbulence}\label{sec:turbulence}
 

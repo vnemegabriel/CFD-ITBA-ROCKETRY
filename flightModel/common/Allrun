@@ -4,6 +4,8 @@
 #     ./Allrun            parallel, numberOfSubdomains from decomposeParDict
 #     ./Allrun 16         parallel on 16 cores (updates decomposeParDict)
 #     ./Allrun 1          serial
+#     ./Allrun --continue [N]   from the latest time, without restore0Dir or
+#                         mapFields (Allcontinue uses it)
 #
 # Refuses to start if system/flowConditions asks for an angle the mesh's
 # sector cannot represent (see constant/meshInfo).
@@ -40,20 +42,23 @@ if [ -f constant/flutterModes ]; then
     python3 -m finflutter check . || { echo "!! fix the problems above, then run Allrun again"; exit 1; }
 fi
 
+CONTINUE=""
+[ "$1" = --continue ] && { CONTINUE=1; shift; }
+
 # ---- processors --------------------------------------------------------------
 if [ -n "$1" ]; then
     foamDictionary -entry numberOfSubdomains -set "$1" system/decomposeParDict > /dev/null
 fi
 NP=$(getNumberOfProcessors)
 
-restore0Dir
+[ -z "$CONTINUE" ] && restore0Dir
 
 # ---- initial field from another run ------------------------------------------
 # mapFields brings the internal field and the patch values of that run's latest
 # time.  A fixedValue patch must keep this run's value, so changeDictionary
 # puts it back.  A cell that mapFields does not find in the other mesh keeps the
 # value of 0.orig, and 0.orig has no rho: the solver makes rho again from p and T.
-if [ -f initFrom ]; then
+if [ -f initFrom ] && [ -z "$CONTINUE" ]; then
     SRC=$(cat initFrom)
     TSRC=$(foamListTimes -case "$SRC" -latestTime 2>/dev/null)
     [ -n "$TSRC" ] || { echo "!! $SRC has no solution to start from"; exit 1; }
@@ -105,7 +110,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 START=$(date +%s)
 STARTISO=$(date -Iseconds)
 
-[ "$NP" -gt 1 ] && runApplication decomposePar -force
+[ "$NP" -gt 1 ] && runApplication decomposePar -force ${CONTINUE:+-latestTime}
 
 # ---- measurement: docs/guide, Measurement of the computer ------------------
 ML=""; PERF=""; EPID=""; MPID=""; SNAP=""

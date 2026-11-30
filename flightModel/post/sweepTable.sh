@@ -3,15 +3,16 @@
 #
 # One CSV line per run in runs-dir: solver, flow conditions, the last run.info
 # record, the coefficients of the last line of forceCoeffs1 and their mean over
-# the stop-criterion window, the last initial residuals, and y+ on the walls at
-# the last time.  A run that has not started has empty fields.
+# the last two windows of the convergence criterion, the last initial
+# residuals, y+ on the walls at the last time, and the last record of the
+# convergence criterion.  A run that has not started has empty fields.
 LC_ALL=C; export LC_ALL
 RUNS=${1:-$HOME/runs}
 
 value() { awk -v k="$1" '$1 == k { v = $2 } END { gsub(/[";]/, "", v); print v }' "$2" 2>/dev/null; }
 last() { d=$(ls "$1" 2>/dev/null | sort -g | tail -n 1); [ -n "$d" ] && echo "$1/$d/"; }
 
-echo "case,mesh,nCells,solver,Minf,pInf,Tinf,alpha,status,steps,tEnd,wallSeconds,Cd,Cl,CmPitch,window,CdMean,ClMean,CmPitchMean,resUx,resUy,resUz,resE,resP,resK,resOmega,yPlusMin,yPlusMax,yPlusAvgWalls,yPlusAvgFins"
+echo "case,mesh,nCells,solver,Minf,pInf,Tinf,alpha,status,steps,tEnd,wallSeconds,Cd,Cl,CmPitch,window,CdMean,ClMean,CmPitchMean,resUx,resUy,resUz,resE,resP,resK,resOmega,yPlusMin,yPlusMax,yPlusAvgWalls,yPlusAvgFins,verdict,CdConverged,uPercent"
 for R in "$RUNS"/*/; do
     R=${R%/}
     [ -f "$R/run.info" ] || continue
@@ -20,7 +21,8 @@ for R in "$RUNS"/*/; do
     MESH=$(basename "$(value mesh "$INFO")")
     TEND=$(awk '$1 == "simTime" { gsub(/[();]/, ""); t = $3 } END { print t }' "$INFO")
     SOLVER=$(cat "$R/system/controlDict" "$R/system/controlDictBase" 2>/dev/null | value application /dev/stdin)
-    WIN=$(tr -d ' \n' < "$R/config.json" 2>/dev/null | sed -n 's/.*"coeffs_window":\[\([0-9.eE+-]*\).*/\1/p')
+    WIN=$(tr -d ' \n' < "$R/config.json" 2>/dev/null | sed -n 's/.*"window":\([0-9]*\).*/\1/p')
+    [ -n "$WIN" ] && WIN=$((2 * WIN))
 
     C=$(last "$R/postProcessing/forceCoeffs1")coefficient.dat
     COEF=$(awk -v w="$WIN" '/^# Time/ { for (i = 2; i <= NF; i++) c[$i] = i - 1; next }
@@ -43,5 +45,10 @@ for R in "$RUNS"/*/; do
                      if ($2 == "walls") aw = $5; if ($2 == "fins") af = $5 }
         END { printf "%s,%s,%s,%s", mn, mx, aw, af }' "$Y" 2>/dev/null || echo ",,,")
 
-    echo "$(basename "$R"),$MESH,$(value nCells "$INFO"),$SOLVER,$(value Minf "$FC"),$(value pInf "$FC"),$(value Tinf "$FC"),$(value alpha "$FC"),$(value status "$INFO"),$(value steps "$INFO"),$TEND,$(value wallSeconds "$INFO"),$COEF,$RES,$YP"
+    CONV=$(awk '/^convergence_/ { v = c = u = ""; inc = 1; cd = 0 } /^}/ { inc = 0 }
+        inc && $1 == "verdict" { v = $2 } inc && $1 == "Cd" { cd = 1 } inc && $1 == "Cl" { cd = 0 }
+        inc && cd && $1 == "value" { c = $2 } inc && cd && $1 == "uPercent" { u = $2 }
+        END { gsub(";", "", v); gsub(";", "", c); gsub(";", "", u); printf "%s,%s,%s", v, c, u }' "$INFO")
+
+    echo "$(basename "$R"),$MESH,$(value nCells "$INFO"),$SOLVER,$(value Minf "$FC"),$(value pInf "$FC"),$(value Tinf "$FC"),$(value alpha "$FC"),$(value status "$INFO"),$(value steps "$INFO"),$TEND,$(value wallSeconds "$INFO"),$COEF,$RES,$YP,$CONV"
 done

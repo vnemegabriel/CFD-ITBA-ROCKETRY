@@ -19,7 +19,7 @@ Check & Correct result & Cause if not correct \\
 $C_L$, $C_m$ at $\alpha = 0$; $C_l$ (roll) & $\approx 0$ & The mesh is not symmetric, or the run did not converge. \\
 \yplus{} on each wall patch & Near the estimate of \cref{sec:layers}, and equal on the meshes of a study & The first cell changed. \\
 Minimum and maximum of $T$ & Physical: at most near the stagnation temperature & The start transient is not resolved. \\
-Iterations & More than \ent{minIter}, and the criterion met & The run stopped before it was steady. \\
+Iterations & The last \ent{convergence} record of \file{run.info} gives \ent{verdict converged} & The run stopped before it was steady (\cref{sec:convergence-criterion}). \\
 $C_N(\alpha)$ & Linear at small $\alpha$ & The run did not converge, or the fins are not resolved. \\
 Machine record & No suspension; one CPU profile & The cost is not usable (\cref{sec:measurement}). \\
 \bottomrule

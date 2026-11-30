@@ -99,7 +99,9 @@ give its own \ent{--np}: an option on a line of the file overrides the option of
 \file{runCase.sh}. Thus a sweep file without \ent{--np} works on any computer.
 
 For each line, \file{runCase.sh} skips the case if its directory exists, stops if the
-mesh does not exist, runs \file{newCase.sh}, and runs \file{Allrun}. A failed run does
+mesh does not exist, runs \file{newCase.sh}, runs \file{Allrun}, and then
+\file{Allcontinue} until the convergence criterion accepts the run
+(\cref{sec:convergence-criterion}). A failed run does
 not stop the sweep. Thus, after a stop, run \file{runCase.sh} again: it continues from
 the first case that does not exist.
 

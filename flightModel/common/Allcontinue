@@ -1,0 +1,35 @@
+#!/bin/sh
+# Allcontinue -- run the case further until convergence.py accepts it.
+#
+#     ./Allcontinue        after Allrun, or on a run that stopped
+#     ./Allcontinue 16     on 16 cores
+#
+# Exit status: 0 converged, 2 not converged at maxIter (config.json), 1 error.
+# See docs/guide, "Convergence criterion".
+cd "${0%/*}" || exit 1
+LC_ALL=C; export LC_ALL
+
+if [ -f system/controlDictBase ]; then CD=system/controlDictBase; else CD=system/controlDict; fi
+
+LAST=""
+while :; do
+    OUT=$(python3 -I convergence.py . --record)
+    RC=$?
+    echo "$OUT" | grep -v '^next '
+    case $RC in
+        0) exit 0 ;;
+        2) echo "!! not converged at maxIter: see run.info"; exit 2 ;;
+        1) ;;
+        *) exit 1 ;;
+    esac
+    NEXT=$(echo "$OUT" | awk '$1 == "next" {print $2}')
+    [ -n "$NEXT" ] && [ "$NEXT" != "$LAST" ] || { echo "!! the run did not advance"; exit 1; }
+    LAST=$NEXT
+    sed -i "s/^endTime .*/endTime         $NEXT;/" "$CD"
+    echo "== continue to $NEXT"
+    ./Allrun --continue "$@" || exit 1
+    LATEST=$(foamListTimes -latestTime -noZero 2>/dev/null)
+    for d in $(foamListTimes -noZero 2>/dev/null); do
+        [ "$d" != "$LATEST" ] && rm -rf "./$d"
+    done
+done

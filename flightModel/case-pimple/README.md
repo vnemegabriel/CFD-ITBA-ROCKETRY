@@ -17,11 +17,11 @@ This directory holds only the files that differ from `case-central/`.
 
 | File | Function | User guide |
 |---|---|---|
-| `config.json` | `maxCo`, `minIter`, `endIter`, stop criterion in iterations | Solvers and models > config.json |
+| `config.json` | `maxCo`, `minIter`, `endIter` and the convergence criterion, in iterations | Solvers and models > config.json |
 | `system/fvSolution.j2` | `PIMPLE`, including the local-time-step controls | rhoPimpleFoam template > PIMPLE |
 | `system/fvSchemes` | `localEuler` and the bounded second-order schemes | rhoPimpleFoam template > Schemes |
 | `system/fvOptions` | `limitTemperature`, 100–1000 K | rhoPimpleFoam template |
-| `system/controlDict.j2` | Time in iterations; `FOs/FOcommon` and `FOs/FOrunTimeControl.j2` from `case-central/` | Solvers and models > Local time step |
+| `system/controlDict.j2` | Time in iterations; `FOs/FOcommon` from `case-central/` | Solvers and models > Local time step |
 | `central.exclude` | Files of `case-central/` that this template replaces or does not use | |
 
 To change a file that both templates use (`0.orig/`, `constant/`,

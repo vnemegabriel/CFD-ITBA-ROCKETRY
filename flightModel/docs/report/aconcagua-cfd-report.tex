@@ -98,8 +98,10 @@ $M < 1$: \texttt{rhoPimpleFoam} with the transonic pressure equation; $M > 1$ in
 first sweeps: \texttt{rhoCentralFoam} (Kurganov flux, van Leer reconstruction), replaced
 by \texttt{rhoPimpleFoam} after the flat-plate test (\cref{sec:flatplate}). Both use local time
 stepping, $k$--$\omega$ SST with Spalding wall functions, and air as a perfect gas with
-Sutherland viscosity ($Pr = 0.690$ from the Eucken correction). The runs stop when the
-1000-iteration moving mean of $C_D$ is within 0.007 of the current value.
+Sutherland viscosity ($Pr = 0.690$ from the Eucken correction). Until November 2026
+the runs stopped when the 1000-iteration moving mean of $C_D$ was within 0.007 of the
+current value. Since then a run is accepted only by the convergence criterion of
+\cref{sec:iterconv}.
 
 The first sweep (\cref{sec:subsonic}) used ISA conditions at the barometric altitude of
 the flight. The flight analysis (\cref{sec:flight}) showed an atmosphere about
@@ -401,6 +403,89 @@ and 1.1 it increases from $h_1$ to $h_3$ (at $\alpha = 0$: 0.436 to 0.479 and 0.
 0.514). The mesh convergence and the grid convergence index are not calculated yet; they
 need the $h_3$ runs at $\alpha = 2^\circ$.
 
+\section{Iterative convergence}\label{sec:iterconv}
+
+\subsection{Why the stop criterion was replaced}
+
+The earlier stop criterion (\texttt{runTimeControl}, condition \texttt{average})
+compared $C_D$ with its own 1000-iteration moving mean, with an absolute tolerance of
+0.007. Three observations on the sweeps of November 2026 showed that it does not
+detect a converged run:
+\begin{enumerate}
+\item A slow drift passes the test. With a drift of $d$ per iteration, the difference
+  between $C_D$ and its moving mean is approximately $500\,d$. A drift that changes
+  $C_D$ by 1\,\% in 2000 iterations gives a difference of only 0.25\,\% of $C_D$.
+\item The \texttt{rhoPimpleFoam} runs of the third sweep stopped at 2000 iterations,
+  the first iteration at which the test can stop a run. Their last windows contain
+  the transient after the start from the coarser mesh. At $M = 0.8$ to 1.0, $C_D$
+  changes by 2.5 to 5\,\% between consecutive 500-iteration windows.
+\item In the central template, \texttt{timeActivatedFileUpdate} copies
+  \texttt{controlDict\_7} at iteration 4000 and \texttt{controlDict\_final}, the only
+  file that includes the stop criterion, at iteration 4001. OpenFOAM detects a changed
+  file from its modification time with \texttt{fileModificationSkew} 5\,s. On $h_2$
+  one iteration takes 2.5\,s: the solver did not read the second file, and the $h_2$
+  runs continued to 20\,000 iterations without a stop criterion. On $h_3$ one
+  iteration takes 6.9\,s: the solver read the file, and the $M = 1.8$ and 1.5 runs
+  stopped at 5002 and 5100 iterations. The change of \texttt{maxCo} from 0.32 to 0.5
+  at iteration 4000 moved $C_D$ of $M = 1.8$ from 0.385 to 0.509, and the runs stopped
+  during the recovery from this change, with a change of 23\,\% between the first and
+  the third 500-iteration window.
+\end{enumerate}
+Thus whether a run stops depends on the speed of the computer, and a stopped run is
+not necessarily converged.
+
+\subsection{Criterion}
+
+The guide (chapter Solvers and models, ``Convergence criterion'') gives the method and
+\texttt{post/convergence.py} applies it. It uses only the iterations after the last
+change of the settings (\texttt{minIter}, or iteration 4001 of the central schedule),
+and three consecutive 500-iteration means $m_2$, $m_1$, $m_0$ of $C_D$. The ratio
+$R = (m_0 - m_1)/(m_1 - m_2)$ and the standard error $s$ of $m_0$, corrected for the
+autocorrelation of the samples, classify the run:
+\begin{itemize}
+\item noise: $|m_0 - m_1|$ and $|m_1 - m_2|$ are not more than $2s$; $C_D = m_0$,
+  $U = 2s$;
+\item geometric: $0 < R \le 0.8$; $C_D = m_0 + (m_0 - m_1)R/(1 - R)$ (Aitken
+  extrapolation), $U = |C_D - m_0| + 2s$;
+\item settled: $|m_0 - m_1| \le 2s$ with another $R$; $C_D = m_0$,
+  $U = |m_0 - m_1| + 2s$;
+\item drift ($R > 0.8$) or oscillatory ($R < 0$): no value.
+\end{itemize}
+The run is converged when $U \le 1\,\%$ of $C_D$, and at $\alpha \neq 0$ also
+$U_L \le 1\,\%$ of $\max(|C_L|, C_D)$. The 1\,\% is half of the 2\,\% target for the
+numerical uncertainty of $C_D$; the rest is for the mesh. In the mesh study, $U$ must
+also be less than 10\,\% of the difference of $C_D$ between the two finest meshes
+\citep{celik2008}. A run that is not converged continues in steps of 1000 iterations
+(\texttt{Allcontinue}) to at most 10\,000 iterations for \texttt{rhoPimpleFoam} and
+30\,000 for \texttt{rhoCentralFoam}. A run that is not converged at that limit is
+recorded as not converged and is not used in the mesh study.
+
+\subsection{The existing runs}
+
+On 30 November 2026, 14 of the 99 runs with a record met the criterion
+(\cref{tab:iterconv}). All \texttt{rhoPimpleFoam} runs that stopped at 2000 iterations
+have less than three windows after \texttt{minIter} = 1000, so the criterion cannot
+accept them yet. All runs that are not converged are continued, $h_3$ first:
+\texttt{rhoPimpleFoam} $h_3$, then \texttt{rhoCentralFoam} $h_3$, then $h_2$, $h_1$
+and $h_0$ of the two solvers. The values of \cref{tab:sweep3} are the values at the
+last iteration before this continuation.
+
+\begin{table}[htbp]
+\centering
+\caption{Convergence criterion applied to the runs on 30 November 2026.
+``short'': less than three windows after the last change of the settings.}\label{tab:iterconv}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Runs & Records & Converged & Not converged & Short \\
+\midrule
+\texttt{rhoPimpleFoam} $h_3$ & 18 & 0 & 0 & 18 \\
+\texttt{rhoPimpleFoam} $h_0$--$h_2$ & 54 & 3 & 6 & 45 \\
+\texttt{rhoCentralFoam} $h_3$ & 3 & 0 & 0 & 3 \\
+\texttt{rhoCentralFoam} $h_0$--$h_2$ & 24 & 11 & 13 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Reference values for verification}\label{sec:verification}
 
 A replication of the first run of the guide (mesh $h_0$, $M = 0.8$, $\alpha = 0$,
@@ -422,7 +507,7 @@ Mean \yplus{} on the body walls & 6.2 \\
 \end{tabular}
 \end{table}
 
-A difference in $C_D$ larger than the stop tolerance (0.007) shows a different geometry,
+A difference in $C_D$ larger than 1\,\% (the tolerance of the convergence criterion) shows a different geometry,
 mesh or setup. A small difference in the number of cells can come from another
 version of cfMesh.
 
@@ -432,8 +517,9 @@ version of cfMesh.
 \item The second sweep (\cref{sec:sweep2}): repeat the five $h_1$ runs at incidence
   with the corrected \texttt{Allrun}, then $h_2$; $h_3$ waits for the workstation.
 \item Mesh convergence and grid convergence index for $C_D$ at each condition.
-\item The third sweep (\cref{sec:sweep3}): the $h_3$ runs at $\alpha = 2^\circ$, then the
-  grid convergence index and the transonic drag rise.
+\item The third sweep (\cref{sec:sweep3}): continue all runs that are not converged
+  (\cref{sec:iterconv}), $h_3$ first, then the grid convergence index and the
+  transonic drag rise.
 \item The same cases with Nektar++, with $h$ and $p$ refinement, and the comparison of
   accuracy against cost.
 \end{enumerate}

@@ -75,8 +75,8 @@ cell when the mesh does not resolve the sublayer (\cref{sec:wall-treatment}).
 The workflow wants the steady flow. The solvers march in a pseudo-time from an initial
 field until the solution stops changing (\cref{sec:lts}). Each iteration reduces the
 \emph{residuals}, the error of the discrete equations, and the force coefficients become
-flat. The run stops when the mean of $C_D$ over a window is constant
-(\cref{sec:stop-criterion}). The \emph{Courant number} $Co = U\,\Delta t/\Delta x$ limits
+flat. The run is converged when the means of $C_D$ over three windows show that more
+iterations change $C_D$ by less than a tolerance (\cref{sec:convergence-criterion}). The \emph{Courant number} $Co = U\,\Delta t/\Delta x$ limits
 the step of each cell: a large step makes the march unstable.
 
 \section{Force coefficients}

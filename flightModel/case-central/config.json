@@ -1,9 +1,13 @@
 {
     "vanLeer": 2000,
     "minIter": 3000,
-    "endIter": 20000,
+    "endIter": 5500,
     "final_Co": 0.5,
-    "coeffs_fields": ["Cd"],
-    "coeffs_variation": [0.007],
-    "coeffs_window": [1000]
+    "convergence": {
+        "window": 500,
+        "tolerance": 1.0,
+        "maxRatio": 0.8,
+        "chunk": 1000,
+        "maxIter": 30000
+    }
 }

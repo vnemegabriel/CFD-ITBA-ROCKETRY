@@ -18,7 +18,7 @@ Do not run a case in this directory. Make a case with `../newCase.sh`:
 | Item | Function | User guide |
 |---|---|---|
 | `system/flowConditions` | The only file that sets the flight condition. | Solvers and models > Flight condition |
-| `config.json` | Courant ramp and stop criterion. `newCase.sh` renders the `*.j2` files with it. | Solvers and models > config.json |
+| `config.json` | Courant ramp and convergence criterion. `newCase.sh` renders the `*.j2` files with it. | Solvers and models > config.json |
 | `0.orig/p` | The only boundary condition that changes with the Mach number, at `Minf = 1`. | Solvers and models > Boundary conditions |
 | `system/FOs/FOcommon` | Function objects of the two templates, including the samples for Nektar++. | Results and measurement |
 | `constant/meshInfo` | `newCase.sh` replaces it with the `meshInfo` of the mesh. | Mesh > meshInfo |
