@@ -82,3 +82,7 @@ env/
 Thumbs.db
 desktop.ini
 
+
+# Obsidian UI state
+.obsidian/workspace*.json
+.obsidian/appearance.json

@@ -1,8 +1,9 @@
 # AGENTS.md — Aconcagua CFD
 
 Aerodynamics of the Aconcagua rocket with OpenFOAM v2412. cfMesh meshes, a
-`rhoPimpleFoam` template for M < 1 and a `rhoCentralFoam` template for M > 1
-that starts from a pimple run at the same Mach number, Mach sweeps in series.
+`rhoPimpleFoam` template used at all Mach numbers, Mach sweeps in series. The
+`rhoCentralFoam` template is not used for drag: on the wall-function meshes its
+wall friction is 2.6 times the flat-plate value (report, flat-plate test).
 
 Reply in the language of the person who asks; the maintainers use Rioplatense
 Spanish. CFD jargon stays in English (mesh, solver, y+, wall function,
@@ -49,15 +50,18 @@ the real y+ on each run.
 
 ```
 flightModel/mesh/         makeRocket.py, stl/, Allmesh, meshInfo, system/
-flightModel/common/       Allrun, Allrefine, machineLog.py
-flightModel/case-central/ rhoCentralFoam template, M > 1
-flightModel/case-pimple/  rhoPimpleFoam template, M < 1 and start of M > 1: only what differs from central
+flightModel/common/       Allrun, Allcontinue, Allrefine, machineLog.py
+flightModel/case-central/ rhoCentralFoam template, base of the others; not used for drag
+flightModel/case-pimple/  rhoPimpleFoam template, all Mach numbers: only what differs from central
 flightModel/newCase.sh    template + mesh + conditions -> one run
 flightModel/runMesh.sh    meshes.txt: builds the meshes that are missing
 flightModel/runCase.sh    one sweep*.txt in series, on existing meshes; --np and --socket
                           are its options, not lines of the sweep file
+flightModel/continueCase.sh existing runs in series, further until the convergence
+                          criterion accepts them
 flightModel/post/         monitor.sh (live gnuplot), sweepTable.sh (CSV),
-                          firstLayer.py (t1 and y of the first cell)
+                          firstLayer.py (t1 and y of the first cell),
+                          convergence.py (the convergence criterion)
 flightModel/flightData/   TeleMega telemetry (dot decimal), Aconcagua.ork, cdFlight.py (flight Cd)
 flightModel/docs/guide/   the user guide (method only): LaTeX, Mermaid diagrams rendered with Pele
 flightModel/docs/report/  the technical report (results), for the thesis
@@ -66,8 +70,11 @@ flightModel/docs/report/  the technical report (results), for the thesis
 The Python is `mesh/makeRocket.py`, which writes the STL, `mesh/snapPlane.py`,
 which flattens the cut of the half mesh, `post/firstLayer.py`, which measures
 the first layer, `common/machineLog.py`, which records the computer during each
-run, and `flightData/cdFlight.py`. All use only the standard library, except
-matplotlib in `cdFlight.py`. The mesh is defined in `mesh/system/meshDict`, and
+run, `post/convergence.py`, which decides whether a run is converged,
+`flightData/cdFlight.py`, and `post/flowCheck.py`, which tests each cell
+against the second law and energy conservation. All use only the standard
+library, except matplotlib in `cdFlight.py` and numpy and vtk in `flowCheck.py`;
+`requirements.txt` pins them for the venv `.venv` in the repository root. The mesh is defined in `mesh/system/meshDict`, and
 everything there is a **level**: an integer that halves a cell, local to a
 patch or a box, not coupled to anything else.
 
