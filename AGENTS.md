@@ -2,8 +2,9 @@
 
 Aerodynamics of the Aconcagua rocket with OpenFOAM v2412. cfMesh meshes, a
 `rhoPimpleFoam` template used at all Mach numbers, Mach sweeps in series. The
-`rhoCentralFoam` template is not used for drag: on the wall-function meshes its
-wall friction is 2.6 times the flat-plate value (report, flat-plate test).
+`rhoCentralFoam` template is excluded from the primary drag curve (on wall-function
+meshes its wall friction is 2.1 to 2.6 times the flat-plate value) and retained
+only as a supersonic diagnostic solver until the root cause is isolated.
 
 Reply in the language of the person who asks; the maintainers use Rioplatense
 Spanish. CFD jargon stays in English (mesh, solver, y+, wall function,

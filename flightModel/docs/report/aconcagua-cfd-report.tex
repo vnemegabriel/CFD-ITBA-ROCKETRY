@@ -307,7 +307,10 @@ the Blasius value. The central run with $y^+ \approx 1$ failed with a floating p
 exception. The term of \texttt{rhoCentralFoam} that makes the converged state depend on
 the time stepping was not found. The sweeps therefore use \texttt{rhoPimpleFoam} at all
 Mach numbers. The pimple wall temperature, \unit{352}{K} against \unit{466}{K} for an
-adiabatic wall, is too low; it does not change the friction and is not investigated.
+adiabatic wall, is too low because \texttt{rhoPimpleFoam} v2412 omits the
+viscous work term $\nabla\cdot(\boldsymbol{\tau}\cdot\mathbf{v})$ in
+\texttt{EEqn.H}; adding this term raises $T_w$ to \unit{451}{K} and lowers
+flat-plate $c_f$ by 6--11\,\% (and Aconcagua $h_0$ $C_{D,v}$ by 8.6\,\%).
 
 \section{Computational cost}
 
