@@ -24,7 +24,7 @@ box.
 
 ## The objective
 
-**Cd against Mach number: 0.3, 0.6, 0.8, 1.2, 1.8.** What the mesh must
+**Cd against Mach number: 0.3, 0.6, 0.8, 0.9, 1.0, 1.1, 1.2, 1.5, 1.8.** What the mesh must
 resolve, in this order:
 
 1. The shocks, for M ≥ 0.8.
